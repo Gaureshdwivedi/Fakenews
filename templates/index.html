@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Fake News Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700&display=swap" rel="stylesheet">
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+    font-family:'Inter', sans-serif;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    transition:0.4s;
+    background:linear-gradient(135deg,#0f172a,#1e293b);
+    color:white;
+}
+
+/* Light Mode */
+body.light {
+    background:linear-gradient(135deg,#f1f5f9,#e2e8f0);
+    color:#0f172a;
+}
+
+.card {
+    width:750px;
+    padding:50px;
+    border-radius:24px;
+    background:rgba(255,255,255,0.05);
+    backdrop-filter:blur(25px);
+    box-shadow:0 25px 60px rgba(0,0,0,0.5);
+    position:relative;
+    overflow:hidden;
+}
+
+/* Subtle Glass Shine */
+.card::before {
+    content:"";
+    position:absolute;
+    top:0;
+    left:-100%;
+    width:50%;
+    height:100%;
+    background:linear-gradient(
+        120deg,
+        transparent,
+        rgba(255,255,255,0.08),
+        transparent
+    );
+    transform:skewX(-25deg);
+    animation:glassShine 6s infinite;
+}
+
+@keyframes glassShine {
+    0% { left:-100%; }
+    100% { left:150%; }
+}
+
+body.light .card {
+    background:rgba(255,255,255,0.7);
+}
+
+h1 {
+    font-size:28px;
+    margin-bottom:5px;
+}
+
+.tagline {
+    font-size:14px;
+    color:#94a3b8;
+    height:20px;
+    margin-bottom:25px;
+}
+
+/* AI Icon */
+.ai-icon {
+    font-size:40px;
+    animation:pulse 2s infinite;
+    margin-bottom:10px;
+}
+
+@keyframes pulse {
+    0% { transform:scale(1); }
+    50% { transform:scale(1.1); }
+    100% { transform:scale(1); }
+}
+
+textarea {
+    width:100%;
+    height:120px;
+    padding:16px;
+    border-radius:14px;
+    border:1px solid #334155;
+    background:#0f172a;
+    color:white;
+    resize:none;
+    outline:none;
+}
+
+body.light textarea {
+    background:white;
+    color:black;
+}
+
+button {
+    margin-top:20px;
+    padding:12px 30px;
+    border:none;
+    border-radius:40px;
+    background:linear-gradient(90deg,#3b82f6,#06b6d4);
+    color:white;
+    cursor:pointer;
+    font-weight:600;
+    transition:0.3s;
+}
+
+button:hover {
+    transform:scale(1.05);
+}
+
+/* Loader */
+.loader-overlay {
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.6);
+    display:none;
+    justify-content:center;
+    align-items:center;
+    border-radius:24px;
+}
+
+.spinner {
+    width:40px;
+    height:40px;
+    border:4px solid #ccc;
+    border-top:4px solid #06b6d4;
+    border-radius:50%;
+    animation:spin 1s linear infinite;
+}
+
+@keyframes spin {
+    100% { transform:rotate(360deg); }
+}
+
+/* Result */
+.result {
+    margin-top:25px;
+    padding:20px;
+    border-radius:15px;
+    animation:fadeIn 0.4s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity:0; transform:translateY(10px); }
+    to { opacity:1; transform:translateY(0); }
+}
+
+.real { background:rgba(34,197,94,0.15); border:1px solid #22c55e; }
+.fake { background:rgba(239,68,68,0.15); border:1px solid #ef4444; }
+
+.confidence-bar {
+    margin-top:10px;
+    height:20px;
+    background:#1e293b;
+    border-radius:20px;
+    overflow:hidden;
+}
+
+.confidence-fill {
+    height:100%;
+    background:linear-gradient(90deg,#3b82f6,#06b6d4);
+    text-align:right;
+    padding-right:8px;
+    font-size:12px;
+    line-height:20px;
+    transition:width 0.5s ease;
+}
+
+.toggle {
+    position:absolute;
+    top:20px;
+    right:20px;
+    cursor:pointer;
+    font-size:14px;
+}
+
+.footer {
+    margin-top:30px;
+    font-size:12px;
+    color:#64748b;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+<div class="toggle" onclick="toggleMode()" id="themeToggle">🌙 Toggle Mode</div>
+
+<div class="ai-icon">🧠</div>
+
+<h1>AI Fake News Detector</h1>
+<div class="tagline" id="tagline"></div>
+
+<form method="POST" onsubmit="showLoader()">
+<textarea name="news" placeholder="Paste news article here..." required></textarea>
+<div style="margin-top:15px; font-size:13px;">
+    <strong>Try Sample:</strong><br><br>
+
+    <button type="button" onclick="loadSample(1)" style="margin-right:8px; font-size:12px;">
+        📰 Real News
+    </button>
+
+    <button type="button" onclick="loadSample(2)" style="margin-right:8px; font-size:12px;">
+        🚨 Fake News
+    </button>
+
+    <button type="button" onclick="loadSample(3)" style="font-size:12px;">
+        🔬 Tech News
+    </button>
+</div>
+<button type="submit">Analyze</button>
+</form>
+
+<div class="loader-overlay" id="loader">
+<div class="spinner"></div>
+</div>
+
+{% if prediction %}
+<div class="result {% if prediction == 'REAL' %}real{% else %}fake{% endif %}">
+<h2 id="typedPrediction" data-text="Prediction: {{ prediction }}"></h2>
+</div>
+{% endif %}
+
+<div class="footer">
+Model Accuracy: {{ accuracy }} | AI Capstone Project
+</div>
+
+</div>
+
+<script>
+function toggleMode() {
+    document.body.classList.toggle("light");
+
+    const toggle = document.getElementById("themeToggle");
+
+    if (document.body.classList.contains("light")) {
+        localStorage.setItem("theme", "light");
+        toggle.innerHTML = "☀️ Light Mode";
+    } else {
+        localStorage.setItem("theme", "dark");
+        toggle.innerHTML = "🌙 Dark Mode";
+    }
+}
+
+function showLoader() {
+    document.getElementById("loader").style.display="flex";
+}
+// Apply saved theme on page load
+if (localStorage.getItem("theme") === "light") {
+    document.body.classList.add("light");
+}
+
+window.addEventListener("load", function() {
+
+    const toggle = document.getElementById("themeToggle");
+
+    // Restore theme
+    if (localStorage.getItem("theme") === "light") {
+        document.body.classList.add("light");
+        toggle.innerHTML = "☀️ Light Mode";
+    } else {
+        toggle.innerHTML = "🌙 Dark Mode";
+    }
+
+    // Hide loader
+    document.getElementById("loader").style.display="none";
+
+    // Tagline typing
+    const taglineText = "Advanced Machine Learning Powered News Classification";
+    let j = 0;
+    function typeTagline() {
+        if (j < taglineText.length) {
+            document.getElementById("tagline").innerHTML += taglineText.charAt(j);
+            j++;
+            setTimeout(typeTagline, 30);
+        }
+    }
+    typeTagline();
+
+    // Prediction typing
+    const predElement = document.getElementById("typedPrediction");
+    if (predElement) {
+        const text = predElement.getAttribute("data-text");
+        let i = 0;
+        function typeWriter() {
+            if (i < text.length) {
+                predElement.innerHTML += text.charAt(i);
+                i++;
+                setTimeout(typeWriter, 40);
+            }
+        }
+        typeWriter();
+    }
+
+});
+
+function loadSample(type) {
+
+    const textarea = document.querySelector("textarea");
+
+    if (type === 1) {
+        textarea.value = "WASHINGTON (Reuters) - The U.S. Senate approved a bipartisan infrastructure bill aimed at improving transportation systems and broadband access.";
+    }
+
+    if (type === 2) {
+        textarea.value = "Scientists confirmed that drinking engine oil daily increases intelligence and extends human lifespan by 50 years.";
+    }
+
+    if (type === 3) {
+        textarea.value = "Researchers are studying the integration of artificial intelligence into cybersecurity frameworks to enhance digital infrastructure resilience.";
+    }
+}
+</script>
+
+</body>
+</html>
